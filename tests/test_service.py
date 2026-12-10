@@ -42,3 +42,32 @@ def test_search_umbrella_finds_two(sample_db):
     assert len(result["data"]["items"]) == 2
 
 # ---------------- 第二輪：邊界與錯誤情況 ----------------
+
+# P-S2：描述長度限制要剛好 50 字（50 可以、51 與更長要拒絕）
+@pytest.mark.parametrize("length, expected_ok", [
+    (50, True),
+    (51, False),
+    (200, False),
+])
+def test_description_length_boundary(db, length, expected_ok):
+    assert service.report_found(db, "水壺", "教室", "藍" * length)["ok"] is expected_ok
+
+
+# P-S1：同一個人最多認領 2 件，第 3 件要失敗
+def test_same_person_cannot_claim_third_item(sample_db):
+    assert service.claim(sample_db, 1, "王小明")["ok"] is True
+    assert service.claim(sample_db, 2, "王小明")["ok"] is True
+    assert service.claim(sample_db, 3, "王小明")["ok"] is False
+
+
+# 認領人是空字串、只有空白、None 都要失敗
+@pytest.mark.parametrize("name", ["", "   ", None])
+def test_claim_with_blank_name_fails(sample_db, name):
+    assert service.claim(sample_db, 1, name)["ok"] is False
+
+
+# 假 AI 只回地點時，handle_message 要找得到 2 號
+def test_handle_message_location_only_finds_item_2(sample_db, fake_ai):
+    ask = fake_ai({"有人在餐廳撿到東西嗎": "查詢|未知|餐廳"})
+    result = service.handle_message(sample_db, "有人在餐廳撿到東西嗎", "", ask)
+    assert 2 in [it["id"] for it in result["data"]["items"]]
