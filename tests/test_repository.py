@@ -35,4 +35,28 @@ def test_mark_claimed_returns_true_and_updates_status(sample_db):
     assert repository.mark_claimed(sample_db, 1, "王小明") is True
     assert repository.get_item(sample_db, 1)["status"] == "已認領"
     print(repository.get_item(sample_db, 2))
+
 # ---------------- 第二輪：邊界與錯誤情況 ----------------
+
+# P-R1：沒有物品的類別也要列在統計表，而且雨傘各欄數字正確
+def test_category_stats_includes_empty_category(sample_db):
+    rows = {r["類別"]: r for r in repository.category_stats(sample_db)}
+    assert "鑰匙" in rows
+    assert rows["鑰匙"]["總件數"] == 0
+    assert rows["雨傘"]["總件數"] == 2
+    assert rows["雨傘"]["待認領"] == 2
+    assert rows["雨傘"]["已認領"] == 0
+
+
+# P-R2：已認領的物品，查詢時不能再出現
+def test_find_items_excludes_claimed(sample_db):
+    repository.mark_claimed(sample_db, 1, "王小明")
+    ids = [it["id"] for it in repository.find_items(sample_db, category="雨傘")]
+    assert ids == [3]
+
+
+# P-R3：已認領的物品不能再被標記一次，認領人不變
+def test_mark_claimed_twice_returns_false(sample_db):
+    assert repository.mark_claimed(sample_db, 1, "王小明") is True
+    assert repository.mark_claimed(sample_db, 1, "李小華") is False
+    assert repository.get_item(sample_db, 1)["claimer"] == "王小明"
