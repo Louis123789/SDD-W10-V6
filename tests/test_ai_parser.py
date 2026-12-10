@@ -34,3 +34,21 @@ def test_parse_reply_cases(reply, text, field, expected):
     assert ai_parser.parse_reply(reply, text)[field] == expected
     
 # ---------------- 第二輪：邊界與錯誤情況 ----------------
+
+# P-A2：類別欄出現兩個類別時，取最早出現的那一個
+@pytest.mark.parametrize("reply, text, expected", [
+    ("查詢|雨傘水壺|教室", "有人撿到東西嗎", "雨傘"),
+    ("查詢|水壺雨傘|教室", "有人撿到東西嗎", "水壺"),
+])
+def test_parse_reply_two_categories_takes_earliest(reply, text, expected):
+    assert ai_parser.parse_reply(reply, text)["category"] == expected
+
+
+# 兩位數編號：「認領 12 號」要抓到 12
+def test_parse_reply_two_digit_id():
+    assert ai_parser.parse_reply("認領|未知|未知", "我要認領 12 號")["item_id"] == 12
+
+
+# AI 少回一欄（只回 查詢|耳機）：地點要是未知
+def test_parse_reply_missing_location_is_unknown():
+    assert ai_parser.parse_reply("查詢|耳機", "有人撿到耳機嗎")["location"] == "未知"
